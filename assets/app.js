@@ -182,6 +182,19 @@ const places=[
  ['横瀬中学校','よこぜちゅうがっこう',139.098887,35.992148,0]
 ]
 let schools=true,temples=true
+let roadsOn=true
+const roadLayers=['local-edge','local-line','road-edge','road-line']
+function syncRoads(){
+ const button=$('#roads')
+ button.setAttribute('aria-pressed',String(roadsOn))
+ button.querySelector('small').textContent=roadsOn?'ON':'OFF'
+ document.querySelectorAll('.roadKey').forEach(key=>key.hidden=!roadsOn)
+ $('#base').classList.toggle('roads-off',!roadsOn)
+ if(ready&&!flat){
+  for(const id of roadLayers)map.setLayoutProperty(id,'visibility',roadsOn?'visible':'none')
+ }
+}
+function switchRoads(){roadsOn=!roadsOn;syncRoads()}
 function updatePlaces(){
  for(const [id,on] of [['temples',temples],['schools',schools]]){
   const b=$('#'+id);b.setAttribute('aria-pressed',String(show&&on));b.querySelector('small').textContent=show&&on?'ON':'OFF'
@@ -277,7 +290,17 @@ function paint(){$('#toQuiz').classList.toggle('active',!!current);labels()}
 function simple(){
  if(flat)return;flat=true;$('#map').style.display='none';$('#engine').textContent='簡易地図（MapLibre GL JS を起動できません）';$('#base').style.display='block'
  function path(a){if(!a.length)return '';return typeof a[0][0]==='number'?'M'+a.map(p=>xy(p).map(v=>v.toFixed(2)).join(',')).join('L'):a.map(path).join('')}
- $('#base').innerHTML=['veg','river','casing','road','town','cell'].map(t=>data.features.filter(f=>info(f).kind===(t==='casing'?'road':t)).map(f=>'<path d="'+path(f.geometry.coordinates)+'" '+({casing:'fill="none" stroke="#fffdf5" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(info(f).cat===0?5.2:4)+'"',road:'fill="none" stroke="#97502b" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(info(f).cat===0?2.7:1.7)+'"',veg:'fill-rule="evenodd" fill="'+colors[info(f).t]+'"',river:'fill="none" stroke="#287fc7" stroke-width="1.6"',town:'fill="none" stroke="#204b39" stroke-width="2"',cell:'stroke="#fff" fill="transparent" data-cell="'+info(f).code+'" style="cursor:pointer" onclick="focusCell(cells['+cells.indexOf(f)+'])"'}[t])+'/>').join('')).join('');paint()
+ const paths=(kind,style)=>data.features.filter(f=>info(f).kind===kind).map(f=>
+  '<path d="'+path(f.geometry.coordinates)+'" '+style(f)+'/>').join('')
+ const local=paths('localRoad',()=>''),major=(wide,narrow)=>paths('road',f=>'stroke-width="'+(info(f).cat===0?wide:narrow)+'"')
+ $('#base').innerHTML=paths('veg',f=>'fill-rule="evenodd" fill="'+colors[info(f).t]+'"')+
+  paths('river',()=>'fill="none" stroke="#287fc7" stroke-width="1.6"')+
+  '<g class="roadPart" fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">'+
+  '<g id="minorEdge" stroke="#fff7e3">'+local+'</g><g id="minorLine" stroke="#906348">'+local+'</g>'+
+  '<g stroke="#fffdf5">'+major(5.2,4)+'</g><g stroke="#97502b">'+major(2.7,1.7)+'</g></g>'+
+  paths('town',()=>'fill="none" stroke="#204b39" stroke-width="2"')+
+  paths('cell',f=>'stroke="#fff" fill="transparent" data-cell="'+info(f).code+'" style="cursor:pointer" onclick="focusCell(cells['+cells.indexOf(f)+'])"')
+ syncRoads();paint()
 }
 const frame=$('#frame'), cam={x:215,y:260,z:1},held=new Map()
 const limit=(v,a,b)=>Math.min(b,Math.max(a,v))
@@ -292,6 +315,10 @@ function projectView(w,h,k){
  if(!k)return
  let W=w/k,H=h/k
  $('#base').setAttribute('viewBox',[cam.x-W/2,cam.y-H/2,W,H].join(' '))
+ const detail=limit(Math.log2(cam.z)/3,0,1)
+ $('#minorEdge').setAttribute('stroke-width',1.45+detail*1.45)
+ $('#minorLine').setAttribute('stroke-width',.72+detail*.68)
+ $('#minorLine').setAttribute('opacity',.7+detail*.3)
  $('#level').textContent=Number(cam.z.toFixed(1))+'×'
  $('#plus').disabled=cam.z>=10
  $('#minus').disabled=cam.z<=1
@@ -396,6 +423,13 @@ function mapStyle(){
   layers:[
    {id:'vegetation',type:'fill',source:'yokoze',filter:kind('veg'),paint:{'fill-color':['match',['get','t'],...colors.flatMap((color,i)=>[i,color]),'#95bbaa'],'fill-antialias':false}},
    {id:'water',type:'line',source:'yokoze',filter:kind('river'),paint:{'line-color':'#287fc7','line-width':1.6}},
+   ...[true,false].map(edge=>({
+    id:edge?'local-edge':'local-line',type:'line',source:'yokoze',filter:kind('localRoad'),
+    layout:{'line-cap':'round','line-join':'round'},
+    paint:{'line-color':edge?'#fff7e3':'#906348',
+     'line-width':['interpolate',['linear'],['zoom'],11,edge?1.25:.65,13,edge?1.9:.95,16,edge?3:1.45],
+     'line-opacity':['interpolate',['linear'],['zoom'],11,edge ? .85 : .65,15,1]}
+   })),
    ...[true,false].map(edge=>({id:edge?'road-edge':'road-line',type:'line',source:'yokoze',filter:kind('road'),layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':edge?'#fffdf5':'#97502b','line-width':['case',['==',['get','cat'],0],edge?5.2:2.7,edge?4:1.7]}})),
    {id:'mesh',type:'fill',source:'yokoze',filter:kind('cell'),paint:{'fill-color':'#fff','fill-opacity':0}},
    {id:'grid',type:'line',source:'yokoze',filter:kind('cell'),paint:{'line-color':'#ffffff','line-width':1,'line-opacity':0.88}},
@@ -492,6 +526,7 @@ function startMap(){
  map.on('click',selectAt)
  map.on('load',()=>{
   ready=true
+  syncRoads()
   $('#engine').textContent='MapLibre GL JS ・ ホイールやピンチで拡大'
   paint()
   if(current)locate(current)
@@ -510,7 +545,7 @@ function init(){
  cells=data.features.filter(f=>info(f).kind==='cell');
  spots=ids.map(id=>cells.find(c=>info(c).code.endsWith(id)));
  if(spots.some(c=>!c))throw new Error('Missing cell');
- $('#key').insertAdjacentHTML('beforeend','<span><i style="width:21px;height:3px;background:#97502b;box-shadow:0 0 0 1px #fff"></i>大きな道</span>')
+ $('#key').insertAdjacentHTML('beforeend','<span class="roadKey"><i></i>大きな道</span>'+(data.features.some(f=>info(f).kind==='localRoad')?'<span class="roadKey minor"><i></i>ほかの道</span>':''))
  $('#temples svg').innerHTML=landmarkIcon(3,0,0)
  $('#schools svg').innerHTML=schoolSign(0,0)
  setupPhotos();startMap();home();
@@ -522,7 +557,7 @@ const dict=Object.fromEntries(`横瀬町役場:よこぜまちやくば 横瀬�
 一年中:いちねんじゅう 一本:いっぽん 何本:なんぼん 本:ほん 上部:じょうぶ 上:うえ 下:した 並:なら 中:なか 丸:まる 似:に 先:さき 共通:きょうつう 冬:ふゆ 出:だ 分:わ 初夏:しょか 前:まえ 包:つつ 反:そ 同:おな 向:む 地面:じめん 多:おお 大:おお 太:ふと 実:み 小枝:こえだ 小:ちい 幹:みき 平:たい 広:ひろ 当:あ 形:かたち 彩:いろど 手:て 指:ゆび 春:はる 木:き 朱色:しゅいろ 枚:まい 枝先:えださき 枝:えだ 柱:はしら 根:ね 樹皮:じゅひ 比:くら 毛:け 泳:およ 浅:あさ 海:うみ 物:もの 現:あらわ 球果:きゅうか 皮:かわ 真:ま 秋:あき 科:か 種:しゅ 空:そら 突起:とっき 紅葉:こうよう 細長:ほそなが 細:ほそ 緑:みどり 羽:はね 育:そだ 花:はな 若:わか 茶色:ちゃいろ 葉:は 赤茶色:あかちゃいろ 赤:あか 近:ちか 逆:さか 透明:とうめい 重:かさ 針:はり 長:なが 青:あお 顔:かお 魚:さかな 鳥:とり 黒:くろ 帽子:ぼうし 熟:じゅく`.split(/\s+/).map(p=>p.split(':')))
 Object.assign(dict,{草:'くさ',何:'なに',外:'そと',横:'よこ',白:'しろ',夏:'なつ',植:'う',人:'ひと',玉:'たま',行:'い',土:'つち',目:'め',少:'すこ',根:'ね'})
 Object.assign(dict,{左:'ひだり',右:'みぎ',短:'みじか',板:'いた',深:'ふか',切:'き',少:'すこ'})
-Object.assign(dict,{道:'みち',大:'おお'})
+Object.assign(dict,{細:'ほそ',道:'みち',大:'おお'})
 Object.assign(dict,{駅:'えき',点:'てん',教:'おし',黄色:'きいろ',白:'しろ',丸:'まる',読:'よ',南東:'なんとう',間:'あいだ',小:'ちい',動:'うご'})
 const readingRE=new RegExp(Object.keys(dict).sort((a,b)=>b.length-a.length).join('|'),'g')
 function annotate(root){
@@ -602,12 +637,21 @@ function welcome(){
  intro.showModal()
 }
 
-// Read the same Ver.11 GeoJSON from a standalone file for GitHub Pages.
+// Keep the quiz usable if the supplementary road file is unavailable.
+async function loadGeoJSON(path){
+ const response=await fetch('data/processed/'+path)
+ if(!response.ok)throw new Error(path+' HTTP '+response.status)
+ return response.json()
+}
 async function boot(){
  try {
-  const res=await fetch('data/processed/yokoze.geojson');
-  if(!res.ok)throw new Error('GeoJSON HTTP '+res.status);
-  embeddedData=await res.json();
+  const [base,local]=await Promise.all([
+   loadGeoJSON('yokoze.geojson'),
+   loadGeoJSON('local-roads.geojson').catch(e=>{console.warn(e);return null})
+  ])
+  embeddedData=base
+  if(local)embeddedData.features.push(...local.features)
+  else $('#key').insertAdjacentHTML('beforeend','<span>細い道を読みこめませんでした。</span>')
   init();welcome();
  }catch(e){
   console.error(e);

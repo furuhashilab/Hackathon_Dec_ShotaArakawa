@@ -10,4 +10,4 @@
 
 取得経緯・出典・ライセンスの詳細は [データ出典・加工記録](../data/README.md) を参照してください。植生とベクトルタイルは2026年12月21日に同一公式データから再取得したものです。
 
-Web表示用に加工したGeoJSONは [data/processed/yokoze.geojson](../data/processed/yokoze.geojson) にあります。
+Web表示用のGeoJSONは [植生・主要道路など](../data/processed/yokoze.geojson) と [その他の道](../data/processed/local-roads.geojson) です。

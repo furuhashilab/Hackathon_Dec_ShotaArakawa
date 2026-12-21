@@ -10,6 +10,8 @@
 
 地図のエリアを選んで、植物のクイズに挑戦しましょう。図鑑はブラウザ内に保存されます。地点・植生域は学習用で、個々の木の正確な生育地点や現在の状況を示すものではありません。また、町域の境界は流域界ではありません。
 
+地図の下の「道路」で、大きな道とその他の道をまとめて表示・非表示にできます。初期表示はONです。細い道は地図を拡大すると見やすくなります。
+
 ## データ・ライセンス
 
 - 主データ：[環境省 環境ジオポータル 現存植生図2024_関東ブロック](https://geoportal.env.go.jp/datasets/490a48eaae6d464f8feacc50ad5bf6e5_0/explore)
@@ -25,7 +27,8 @@
 - `assets/app.js` — 地図・クイズ・図鑑
 - `assets/maplibre-gl.js` — MapLibre GL JS v5.24.0（BSD-3-Clause）
 - `assets/photos/` — 植物写真
-- `data/processed/yokoze.geojson` — Web表示用GeoJSON
+- `data/processed/yokoze.geojson` — 植生・主要道路・河川・町界・グリッド
+- [data/processed/local-roads.geojson](data/processed/local-roads.geojson) — 主要道路以外の道路
 - `RAW/` — 元データの取得ファイル（リポジトリ直下）
 
 GitHub Pagesでは main ブランチのルートを公開します。ローカルの場合はディレクトリ内で `python -m http.server 8000` を実行し、http://localhost:8000/ を開いてください。
