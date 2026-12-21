@@ -647,7 +647,7 @@ async function boot(){
  try {
   const [base,local]=await Promise.all([
    loadGeoJSON('yokoze.geojson'),
-   loadGeoJSON('local-roads.geojson').catch(e=>{console.warn(e);return null})
+   loadGeoJSON('local-roads.geojson?v=c7a531e8b277').catch(e=>{console.warn(e);return null})
   ])
   embeddedData=base
   if(local)embeddedData.features.push(...local.features)
